@@ -1,0 +1,38 @@
+/// Condizioni della fornitura attuale: modificare qui la propria.
+table OffertaAttuale
+	lineageTag: 42be8cf8-01b2-4d97-827b-566f2098113e
+
+	column Voce
+		dataType: string
+		lineageTag: 6557c61f-3423-40cb-8ab6-e7fb110dd7cf
+		summarizeBy: none
+		sourceColumn: Voce
+
+		annotation SummarizationSetBy = Automatic
+
+	column Valore
+		dataType: double
+		lineageTag: 26983ae0-89bb-41df-99a3-7bb85b1baaa6
+		summarizeBy: sum
+		sourceColumn: Valore
+
+		annotation SummarizationSetBy = Automatic
+
+	partition OffertaAttuale = m
+		mode: import
+		source =
+				let
+				    // Valori di esempio: quota fissa in €/anno, prezzi F1-F2-F3 in €/kWh
+				    Origine = #table(
+				        type table [Voce = text, Valore = number],
+				        {
+				            {"Quota fissa", 120},
+				            {"F1", 0.14},
+				            {"F2", 0.15},
+				            {"F3", 0.13}
+				        })
+				in
+				    Origine
+
+	annotation PBI_ResultType = Table
+

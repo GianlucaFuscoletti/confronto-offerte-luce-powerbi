@@ -1,0 +1,239 @@
+/// Tutte le misure del report.
+table Misure
+	lineageTag: edb1ea04-ac14-425e-bfd8-9ec9017f8b7f
+
+	/// Quota fissa e componenti €/kWh del venditore, per fascia.
+	measure 'Costo Vendita Annuo' =
+			VAR kF1 = CALCULATE ( SUM ( Profilo[kWh] ), Profilo[Fascia] = "F1" )
+			VAR kF2 = CALCULATE ( SUM ( Profilo[kWh] ), Profilo[Fascia] = "F2" )
+			VAR kF3 = CALCULATE ( SUM ( Profilo[kWh] ), Profilo[Fascia] = "F3" )
+			VAR kTot = kF1 + kF2 + kF3
+			RETURN
+			SUMX (
+			    factComponenti,
+			    VAR tf = RELATED ( dimOfferta[TIPOLOGIA_FASCE] )
+			    VAR f = factComponenti[FASCIA_COMPONENTE]
+			    VAR kwh =
+			        IF ( tf = "01" || ISBLANK ( f ), kTot,
+			            SWITCH ( f,
+			                "01", kF1,
+			                "02", kF2,
+			                "03", kF3,
+			                "91", kF2 + kF3,
+			                "07", kF1,
+			                "08", kF2 + kF3,
+			                0 ) )
+			    RETURN
+			        SWITCH ( factComponenti[UNITA_MISURA],
+			            "01", factComponenti[PREZZO],
+			            "03", factComponenti[PREZZO] * kwh )
+			)
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 1. Costi
+		lineageTag: 52cbf00b-c75a-445e-978c-99a63fb96020
+
+	/// Energia all'ingrosso per le offerte variabili: PUN + 10% di perdite di rete per i kWh annui.
+	measure 'Costo PUN Annuo' =
+			VAR kTot = SUM ( Profilo[kWh] )
+			VAR pun = [Valore PUN]
+			VAR perdite = 0.10
+			RETURN
+			SUMX (
+			    dimOfferta,
+			    IF ( dimOfferta[Prezzo] = "Variabile", pun * ( 1 + perdite ) * kTot )
+			)
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 1. Costi
+		lineageTag: a5f25753-7ec0-4056-b1e0-47205bd1884e
+
+	/// Quota vendita + energia. Esclude rete, oneri, accise e IVA. Additiva: per confronti usare Costo Annuo Stimato.
+	measure 'Costo Totale Vendita' = [Costo Vendita Annuo] + [Costo PUN Annuo]
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 1. Costi
+		lineageTag: 3b3f597a-ec79-45e9-b08a-f51b64e68d52
+
+	/// Costo annuo della fornitura attuale (tabella OffertaAttuale).
+	measure 'Costo Offerta Attuale' =
+			VAR kF1 = CALCULATE ( SUM ( Profilo[kWh] ), Profilo[Fascia] = "F1" )
+			VAR kF2 = CALCULATE ( SUM ( Profilo[kWh] ), Profilo[Fascia] = "F2" )
+			VAR kF3 = CALCULATE ( SUM ( Profilo[kWh] ), Profilo[Fascia] = "F3" )
+			VAR v = ( SELECTCOLUMNS ( OffertaAttuale, "V", OffertaAttuale[Voce], "P", OffertaAttuale[Valore] ) )
+			RETURN
+			    SUMX ( FILTER ( v, [V] = "Quota fissa" ), [P] )
+			        + kF1 * SUMX ( FILTER ( v, [V] = "F1" ), [P] )
+			        + kF2 * SUMX ( FILTER ( v, [V] = "F2" ), [P] )
+			        + kF3 * SUMX ( FILTER ( v, [V] = "F3" ), [P] )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 1. Costi
+		lineageTag: 0a3036bd-16b8-440b-9b77-4421472bfb08
+
+	/// Costo annuo della sola quota vendita. Con più offerte nel contesto restituisce la meno cara, non la somma.
+	measure 'Costo Annuo Stimato' = MINX ( VALUES ( dimOfferta[COD_OFFERTA] ), [Costo Totale Vendita] )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 1. Costi
+		lineageTag: 37bfd4c5-6665-4ec8-8c86-b462ed760dd2
+
+	/// Consumo annuo totale del profilo F1+F2+F3.
+	measure 'Consumo Annuo kWh' = SUM ( profilo[kWh] )
+		formatString: #,0\ "kWh"
+		displayFolder: 1. Costi
+		lineageTag: 0a2af66d-f8b5-4103-af85-0e8ed65ce8db
+
+	/// Positivo = si spende meno rispetto all'offerta attuale.
+	measure 'Risparmio vs Attuale' = VAR costo = [Costo Annuo Stimato] RETURN IF ( NOT ISBLANK ( costo ), [Costo Offerta Attuale] - costo )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 2. Confronto
+		lineageTag: f0a5ed66-5c7f-4ed3-afc2-aacdfbace9ae
+
+	/// Risparmio in percentuale sul costo dell'offerta attuale.
+	measure 'Risparmio %' = DIVIDE ( [Risparmio vs Attuale], [Costo Offerta Attuale] )
+		formatString: 0.0%;-0.0%;0.0%
+		displayFolder: 2. Confronto
+		lineageTag: 76c0dec0-503d-4e3f-a51b-ddb039439641
+
+	/// Offerte con verifica OK che costano meno di quella attuale.
+	measure 'Offerte Convenienti' =
+			VAR attuale = [Costo Offerta Attuale]
+			RETURN
+			    COUNTROWS ( FILTER ( FILTER ( VALUES ( dimOfferta[COD_OFFERTA] ), [Verifica Offerta] = "OK" ), [Costo Totale Vendita] < attuale ) ) + 0
+		formatString: #,0
+		displayFolder: 2. Confronto
+		lineageTag: 809ce156-d43e-494c-bfec-86463dcdf04a
+
+	/// Costo della migliore offerta con verifica OK.
+	measure 'Miglior Costo' = MINX ( FILTER ( VALUES ( dimOfferta[COD_OFFERTA] ), [Verifica Offerta] = "OK" ), [Costo Totale Vendita] )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 2. Confronto
+		lineageTag: 27cde2f1-d9f2-4c0b-8fad-1d8be8d67323
+
+	/// Nome della migliore offerta con verifica OK.
+	measure 'Miglior Offerta' =
+			VAR migliore =
+			    TOPN ( 1, FILTER ( VALUES ( dimOfferta[COD_OFFERTA] ), [Verifica Offerta] = "OK" ), [Costo Totale Vendita], ASC, dimOfferta[COD_OFFERTA], ASC )
+			RETURN
+			    MAXX ( migliore, CALCULATE ( SELECTEDVALUE ( dimOfferta[NOME_OFFERTA] ) ) )
+		displayFolder: 2. Confronto
+		lineageTag: 6440a9b8-fce9-4193-b9e6-36800fb6661e
+
+	/// Risparmio annuo passando alla migliore offerta con verifica OK.
+	measure 'Risparmio Massimo' = VAR costo = [Miglior Costo] RETURN IF ( NOT ISBLANK ( costo ), [Costo Offerta Attuale] - costo )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 2. Confronto
+		lineageTag: 388a1524-55f8-4e54-a4b1-bd8e277b21e8
+
+	/// OK = offerta utilizzabile nel confronto. Altrimenti indica il motivo per cui va letta a mano.
+	measure 'Verifica Offerta' =
+			VAR testo =
+			    LOWER ( SELECTEDVALUE ( dimOfferta[NOME_OFFERTA] ) & " " & SELECTEDVALUE ( dimOfferta[DESCRIZIONE] ) )
+			VAR riservata =
+			    CONTAINSSTRING ( testo, "guardia di finanza" )
+			        || CONTAINSSTRING ( testo, "convenzion" )
+			        || CONTAINSSTRING ( testo, "partner" )
+			        || CONTAINSSTRING ( testo, "over 65" )
+			        || CONTAINSSTRING ( testo, "over65" )
+			VAR soloNonResidenti = SELECTEDVALUE ( dimOfferta[DOMESTICO_RESIDENTE] ) = "02"
+			VAR quotaFissa =
+			    CALCULATE ( SUM ( factComponenti[PREZZO] ), factComponenti[UNITA_MISURA] = "01" )
+			VAR prezzoMax =
+			    CALCULATE ( MAX ( factComponenti[PREZZO] ), factComponenti[UNITA_MISURA] = "03" )
+			VAR righe = COUNTROWS ( factComponenti )
+			VAR righeDistinte =
+			    COUNTROWS (
+			        SUMMARIZE (
+			            factComponenti,
+			            factComponenti[NOME],
+			            factComponenti[MACROAREA],
+			            factComponenti[FASCIA_COMPONENTE]
+			        )
+			    )
+			VAR righeGestite =
+			    CALCULATE ( COUNTROWS ( factComponenti ), factComponenti[UNITA_MISURA] IN { "01", "03" } )
+			RETURN
+			    IF (
+			        HASONEVALUE ( dimOfferta[COD_OFFERTA] ),
+			        SWITCH (
+			            TRUE (),
+			            righe = 0, "Senza prezzi",
+			            riservata, "Riservata",
+			            soloNonResidenti, "Solo non residenti",
+			            prezzoMax > 1, "Prezzo anomalo",
+			            quotaFissa = 0, "Quota fissa a zero",
+			            righe > righeDistinte, "Prezzi multipli",
+			            righeGestite < righe, "Unità non gestita",
+			            "OK"
+			        )
+			    )
+		displayFolder: 3. Qualità
+		lineageTag: 1c40cea6-2b38-4985-8571-5926ffd22af3
+
+	/// Offerte domestiche dopo i filtri di pagina.
+	measure 'Offerte Analizzate' = COUNTROWS ( dimOfferta ) + 0
+		formatString: #,0
+		displayFolder: 3. Qualità
+		lineageTag: cdf29daf-b6f0-4aeb-9196-44c60a84c41f
+
+	/// Offerte fuori dai KPI perché Verifica Offerta è diversa da OK.
+	measure 'Offerte Escluse' = [Offerte Analizzate] - COUNTROWS ( FILTER ( VALUES ( dimOfferta[COD_OFFERTA] ), [Verifica Offerta] = "OK" ) )
+		formatString: #,0
+		displayFolder: 3. Qualità
+		lineageTag: eb4f1449-a7ec-469a-b86d-5a91b6779c93
+
+	/// Verde se costa meno dell'offerta attuale.
+	measure 'Colore Costo' = VAR costo = [Miglior Costo] RETURN IF ( NOT ISBLANK ( costo ), IF ( costo < [Costo Offerta Attuale], "#0F8B6D", "#A9B4C2" ) )
+		displayFolder: 4. Formattazione
+		lineageTag: ca8858da-f653-4f7f-8164-e36f2d86d9aa
+
+	/// Verde se positivo, rosso se negativo.
+	measure 'Colore Risparmio' = IF ( [Risparmio vs Attuale] > 0, "#0F8B6D", "#B42318" )
+		displayFolder: 4. Formattazione
+		lineageTag: 30354276-4fa1-4eb5-b4fb-b42c2523540c
+
+	/// Verde se OK, ambra se da controllare.
+	measure 'Colore Verifica' = IF ( [Verifica Offerta] = "OK", "#0F8B6D", "#B45309" )
+		displayFolder: 4. Formattazione
+		lineageTag: f5fd263b-9646-4676-800a-7fb78b556449
+
+	/// Migliore offerta indicizzata al PUN selezionato.
+	measure 'Miglior Variabile' = CALCULATE ( [Miglior Costo], KEEPFILTERS ( dimOfferta[Prezzo] = "Variabile" ) )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 5. Scenario PUN
+		lineageTag: 80f33f34-0fa6-40bc-bc31-0e3c79856ea6
+
+	/// Migliore offerta a prezzo fisso.
+	measure 'Miglior Fisso' = CALCULATE ( [Miglior Costo], KEEPFILTERS ( dimOfferta[Prezzo] = "Fisso" ) )
+		formatString: #,0.00\ "€";-#,0.00\ "€";#,0.00\ "€"
+		displayFolder: 5. Scenario PUN
+		lineageTag: 60a73575-ea86-4b92-bc81-f4069e3ef62f
+
+	/// PUN oltre il quale conviene la migliore offerta fissa. Usa le stesse perdite di rete (10%) di Costo PUN Annuo.
+	measure 'PUN Pareggio Fisso' =
+			VAR kWhConPerdite = SUM ( profilo[kWh] ) * 1.10
+			RETURN
+			    [Valore PUN] + DIVIDE ( [Miglior Fisso] - [Miglior Variabile], kWhConPerdite )
+		formatString: 0.000\ "€/kWh"
+		displayFolder: 5. Scenario PUN
+		lineageTag: 27e55ceb-6d7e-43d7-9c40-b99819a5fb0f
+
+	/// PUN oltre il quale la migliore variabile costa più dell'offerta attuale.
+	measure 'PUN Pareggio Attuale' =
+			VAR kWhConPerdite = SUM ( profilo[kWh] ) * 1.10
+			RETURN
+			    [Valore PUN] + DIVIDE ( [Costo Offerta Attuale] - [Miglior Variabile], kWhConPerdite )
+		formatString: 0.000\ "€/kWh"
+		displayFolder: 5. Scenario PUN
+		lineageTag: 0948b927-f749-4be7-87a8-19e67ab3b5f0
+
+	column Column
+		isHidden
+		formatString: 0
+		lineageTag: 3dfbb01b-3a87-4e43-8441-6a2ad8701049
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Column]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Misure = calculated
+		mode: import
+		source = Row("Column", BLANK())
+

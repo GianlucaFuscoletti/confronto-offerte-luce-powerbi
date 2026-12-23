@@ -1,0 +1,22 @@
+/// Elenco offerte scaricato dagli open data del Portale Offerte
+expression OfferteXML =
+		let
+		    // Scarica il file del giorno; se manca torna indietro fino a 7 giorni
+		    Oggi = Date.From(DateTime.LocalNow()),
+		    Percorso = (d as date) =>
+		        "portaleOfferte/resources/opendata/csv/offerteML/"
+		        & Text.From(Date.Year(d)) & "_" & Text.From(Date.Month(d))
+		        & "/PO_Offerte_E_MLIBERO_" & Date.ToText(d, "yyyyMMdd") & ".xml",
+		    Scarica = (d as date) =>
+		        Xml.Tables(Binary.Buffer(Web.Contents("https://www.ilportaleofferte.it", [RelativePath = Percorso(d)])))
+		            {[Name = "offerta"]}[Table],
+		    Prova = (n as number) =>
+		        if n > 7 then error "Nessun file offerte disponibile negli ultimi 7 giorni"
+		        else try Scarica(Date.AddDays(Oggi, -n)) otherwise @Prova(n + 1),
+		    offerta = Prova(0)
+		in
+		    offerta
+	lineageTag: f4ab07b0-d799-4747-ae32-c18f15e55f21
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,25 @@
+/// Scenario di prezzo all'ingrosso, €/kWh.
+table PUN
+	lineageTag: a481c723-c2c6-41f8-898a-cba452f6cc40
+
+	/// PUN selezionato nel filtro (0,15 se non c'è una selezione).
+	measure 'Valore PUN' = SELECTEDVALUE('PUN'[PUN], 0.15)
+		formatString: 0.000\ "€/kWh"
+		displayFolder: 5. Scenario PUN
+		lineageTag: da49df0e-0828-49b4-a4dd-0c6f112b5d62
+
+	column PUN
+		formatString: 0.000
+		lineageTag: aeb703c6-a229-4b50-8f2c-7d60cb64712f
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{"version":0}
+
+		annotation SummarizationSetBy = Automatic
+
+	partition PUN = calculated
+		mode: import
+		source = GENERATESERIES(0.08, 0.35, 0.005)
+

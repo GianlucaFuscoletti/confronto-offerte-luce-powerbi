@@ -1,0 +1,4 @@
+relationship 741e488b-345a-569e-e137-35586dfdd685
+	fromColumn: factComponenti.COD_OFFERTA
+	toColumn: dimOfferta.COD_OFFERTA
+

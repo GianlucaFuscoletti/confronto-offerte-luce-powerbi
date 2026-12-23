@@ -1,0 +1,38 @@
+/// Consumo annuo per fascia: modificare qui i propri kWh.
+table profilo
+	lineageTag: 93a925c7-4be4-495e-a6df-b447eee47077
+
+	column Fascia
+		dataType: string
+		lineageTag: b6eff413-67d7-4210-bc7e-8e6be35a045d
+		summarizeBy: none
+		sourceColumn: Fascia
+
+		annotation SummarizationSetBy = Automatic
+
+	column kWh
+		dataType: double
+		formatString: 0.00
+		lineageTag: 873c41b4-e510-473d-923b-ffc2067e8239
+		summarizeBy: sum
+		sourceColumn: kWh
+
+		annotation SummarizationSetBy = Automatic
+
+	partition profilo = m
+		mode: import
+		source =
+				let
+				    // Valori di esempio: sostituire con i kWh annui per fascia della propria bolletta
+				    Origine = #table(
+				        type table [Fascia = text, kWh = number],
+				        {
+				            {"F1", 800},
+				            {"F2", 900},
+				            {"F3", 1000}
+				        })
+				in
+				    Origine
+
+	annotation PBI_ResultType = Table
+

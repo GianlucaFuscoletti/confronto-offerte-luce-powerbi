@@ -1,0 +1,36 @@
+{
+  "name": "Energia Chiara",
+  "dataColors": [
+    "#12324A",
+    "#0F8B6D",
+    "#1F77B4",
+    "#B45309",
+    "#7A5BA6",
+    "#A9B4C2",
+    "#B42318",
+    "#4C9F9A"
+  ],
+  "foreground": "#1F2D3D",
+  "background": "#FFFFFF",
+  "tableAccent": "#12324A",
+  "good": "#0F8B6D",
+  "neutral": "#B45309",
+  "bad": "#B42318",
+  "textClasses": {
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 10,
+      "color": "#1F2D3D"
+    },
+    "title": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 12,
+      "color": "#1F2D3D"
+    },
+    "callout": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 24,
+      "color": "#12324A"
+    }
+  }
+}

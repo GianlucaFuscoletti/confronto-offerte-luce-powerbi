@@ -1,0 +1,199 @@
+/// Una riga per offerta domestica del Portale Offerte.
+table dimOfferta
+	lineageTag: 0f75e8d9-8599-4485-be8c-cd74c2ef0819
+
+	column PIVA_UTENTE
+		dataType: string
+		lineageTag: bd4dc326-0054-4180-a007-5bf7175b3281
+		summarizeBy: none
+		sourceColumn: PIVA_UTENTE
+
+		annotation SummarizationSetBy = Automatic
+
+	column COD_OFFERTA
+		dataType: string
+		lineageTag: bfa16065-0d27-4673-99d1-515c6f8e74dd
+		summarizeBy: none
+		sourceColumn: COD_OFFERTA
+
+		annotation SummarizationSetBy = Automatic
+
+	column TIPO_CLIENTE
+		dataType: string
+		isHidden
+		lineageTag: 99487258-005a-4aeb-a7b3-85d4cae9eead
+		summarizeBy: none
+		sourceColumn: TIPO_CLIENTE
+
+		annotation SummarizationSetBy = Automatic
+
+	column TIPO_OFFERTA
+		dataType: string
+		isHidden
+		lineageTag: ec62a2f3-4818-4174-b9e4-af2fb5cdb8e0
+		summarizeBy: none
+		sourceColumn: TIPO_OFFERTA
+
+		annotation SummarizationSetBy = Automatic
+
+	column NOME_OFFERTA
+		dataType: string
+		lineageTag: 15e8ecca-0f41-4a12-b3a7-1d3e22e9cff7
+		summarizeBy: none
+		sourceColumn: NOME_OFFERTA
+
+		annotation SummarizationSetBy = Automatic
+
+	column DESCRIZIONE
+		dataType: string
+		lineageTag: d7de4d72-3851-4e22-9380-52e8d7357c44
+		summarizeBy: none
+		sourceColumn: DESCRIZIONE
+
+		annotation SummarizationSetBy = Automatic
+
+	column DURATA
+		dataType: string
+		lineageTag: 9fdbcf83-7b22-44a6-8dcb-f445f794fea6
+		summarizeBy: none
+		sourceColumn: DURATA
+
+		annotation SummarizationSetBy = Automatic
+
+	column DOMESTICO_RESIDENTE
+		dataType: string
+		lineageTag: f625b906-005c-46b8-a69c-890c264837f4
+		summarizeBy: none
+		sourceColumn: DOMESTICO_RESIDENTE
+
+		annotation SummarizationSetBy = Automatic
+
+	column URL_SITO_VENDITORE
+		dataType: string
+		lineageTag: 6c711037-51d4-4f7e-a680-b2039b732ed9
+		dataCategory: WebUrl
+		summarizeBy: none
+		sourceColumn: URL_SITO_VENDITORE
+
+		annotation SummarizationSetBy = Automatic
+
+	column URL_OFFERTA
+		dataType: string
+		lineageTag: 1804bcb3-00c5-4109-a525-e2411c4e4b29
+		dataCategory: WebUrl
+		summarizeBy: none
+		sourceColumn: URL_OFFERTA
+
+		annotation SummarizationSetBy = Automatic
+
+	column IDX_PREZZO_ENERGIA
+		dataType: string
+		lineageTag: 7d4e3337-3cc9-4b3e-b9c9-726c9f5f793c
+		summarizeBy: none
+		sourceColumn: IDX_PREZZO_ENERGIA
+
+		annotation SummarizationSetBy = Automatic
+
+	column DATA_INIZIO
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: f05bdb8d-92a8-428b-8a4e-6fc1be19971b
+		summarizeBy: none
+		sourceColumn: DATA_INIZIO
+
+		annotation SummarizationSetBy = Automatic
+
+	column DATA_FINE
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 5716d395-046b-4dd1-a7d9-ebe9204890fd
+		summarizeBy: none
+		sourceColumn: DATA_FINE
+
+		annotation SummarizationSetBy = Automatic
+
+	column TIPOLOGIA_FASCE
+		dataType: string
+		lineageTag: 218c826f-c254-477e-837c-4590cb9674b3
+		summarizeBy: none
+		sourceColumn: TIPOLOGIA_FASCE
+
+		annotation SummarizationSetBy = Automatic
+
+	column Prezzo
+		dataType: string
+		lineageTag: 7370939e-dbc9-42fe-b46e-9ec89e84d2b2
+		summarizeBy: none
+		sourceColumn: Prezzo
+
+		annotation SummarizationSetBy = Automatic
+
+	column Disponibile_Roma
+		dataType: boolean
+		formatString: "TRUE";"TRUE";"FALSE"
+		lineageTag: 9ffac3dc-5d65-40d4-aef8-8e49b4d5f9ac
+		summarizeBy: none
+		sourceColumn: Disponibile_Roma
+
+		annotation SummarizationSetBy = Automatic
+
+	column Vincolo_Prodotto
+		dataType: boolean
+		formatString: "TRUE";"TRUE";"FALSE"
+		lineageTag: bb38a204-a32e-4ab6-b31b-1da80f57a799
+		summarizeBy: none
+		sourceColumn: Vincolo_Prodotto
+
+		annotation SummarizationSetBy = Automatic
+
+	column Condizione_Limitante
+		dataType: boolean
+		formatString: "TRUE";"TRUE";"FALSE"
+		lineageTag: 0fbeaa2e-9137-4db8-97bf-218d8567d413
+		summarizeBy: none
+		sourceColumn: Condizione_Limitante
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dimOfferta = m
+		mode: import
+		source =
+				let
+				    offerta = OfferteXML,
+				    Flatten = (v) =>
+				        if v is table then List.Combine(List.Transform(Table.ToRows(v), each List.Combine(List.Transform(_, @Flatten))))
+				        else if v = null then {}
+				        else {Text.From(v)},
+				    Zona = Table.AddColumn(offerta, "Disponibile_Roma", each
+				        let codici = Flatten([ZoneOfferta])
+				        in List.IsEmpty(codici) or List.ContainsAny(codici, {"12", "058", "058091"}), type logical),
+				    Testo = Table.AddColumn(Zona, "TestoOfferta", each
+				        " " & Text.Lower(Text.Combine(Flatten([DettaglioOfferta]) & Flatten([CondizioniContrattuali]), " ")) & " ", type text),
+				    Vincolo = Table.AddColumn(Testo, "Vincolo_Prodotto", each
+				        List.AnyTrue(List.Transform(
+				            {"fotovoltaic", "pannell", " soci ", " socio", "collaborator", "auto elettric", "climatizz", "ai dipendenti"},
+				            (k) => Text.Contains([TestoOfferta], k))), type logical),
+				    Limit = Table.AddColumn(Vincolo, "Condizione_Limitante", each
+				        try List.Contains(Table.Column([CondizioniContrattuali], "LIMITANTE"), "01") otherwise false, type logical),
+				    Id = Table.ExpandTableColumn(Limit, "IdentificativiOfferta", {"PIVA_UTENTE", "COD_OFFERTA"}),
+				    Dett = Table.ExpandTableColumn(Id, "DettaglioOfferta",
+				        {"TIPO_CLIENTE", "TIPO_OFFERTA", "NOME_OFFERTA", "DESCRIZIONE", "DURATA", "DOMESTICO_RESIDENTE", "Contatti"}),
+				    Cont = Table.ExpandTableColumn(Dett, "Contatti", {"URL_SITO_VENDITORE", "URL_OFFERTA"}),
+				    Idx = Table.ExpandTableColumn(Cont, "RiferimentiPrezzoEnergia", {"IDX_PREZZO_ENERGIA"}),
+				    Val = Table.ExpandTableColumn(Idx, "ValiditaOfferta", {"DATA_INIZIO", "DATA_FINE"}),
+				    Fasce = Table.ExpandTableColumn(Val, "TipoPrezzo", {"TIPOLOGIA_FASCE"}),
+				    Colonne = Table.SelectColumns(Fasce,
+				        {"PIVA_UTENTE", "COD_OFFERTA", "TIPO_CLIENTE", "TIPO_OFFERTA", "NOME_OFFERTA", "DESCRIZIONE",
+				         "DURATA", "DOMESTICO_RESIDENTE", "URL_SITO_VENDITORE", "URL_OFFERTA",
+				         "IDX_PREZZO_ENERGIA", "DATA_INIZIO", "DATA_FINE", "TIPOLOGIA_FASCE",
+				         "Disponibile_Roma", "Vincolo_Prodotto", "Condizione_Limitante"}),
+				    Date = Table.TransformColumns(Colonne, {
+				        {"DATA_INIZIO", each Date.FromText(Text.BeforeDelimiter(_, "_"), "it-IT"), type date},
+				        {"DATA_FINE", each Date.FromText(Text.BeforeDelimiter(_, "_"), "it-IT"), type date}}),
+				    Tipo = Table.AddColumn(Date, "Prezzo", each if [TIPO_OFFERTA] = "01" then "Fisso" else "Variabile", type text),
+				    Domestico = Table.SelectRows(Tipo, each [TIPO_CLIENTE] = "01")
+				in
+				    Domestico
+
+	annotation PBI_ResultType = Table
+

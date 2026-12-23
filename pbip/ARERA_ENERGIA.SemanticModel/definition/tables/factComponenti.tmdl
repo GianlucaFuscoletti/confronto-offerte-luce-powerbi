@@ -1,0 +1,76 @@
+/// Componenti di prezzo di ogni offerta, per fascia e unità di misura.
+table factComponenti
+	lineageTag: 01250ba5-76bc-4fc7-9238-508a46a340be
+
+	column COD_OFFERTA
+		dataType: string
+		isHidden
+		lineageTag: 14e65dee-1297-461f-8adc-dd2c9d8592f6
+		summarizeBy: none
+		sourceColumn: COD_OFFERTA
+
+		annotation SummarizationSetBy = Automatic
+
+	column NOME
+		dataType: string
+		lineageTag: ecd8926a-256c-4837-a2dd-00a8824f39ed
+		summarizeBy: none
+		sourceColumn: NOME
+
+		annotation SummarizationSetBy = Automatic
+
+	column MACROAREA
+		dataType: string
+		lineageTag: ca89104b-ab33-4dd1-8f26-59fb39b8d111
+		summarizeBy: none
+		sourceColumn: MACROAREA
+
+		annotation SummarizationSetBy = Automatic
+
+	column FASCIA_COMPONENTE
+		dataType: string
+		lineageTag: f170e11c-b311-47eb-b80e-f5988205e270
+		summarizeBy: none
+		sourceColumn: FASCIA_COMPONENTE
+
+		annotation SummarizationSetBy = Automatic
+
+	column PREZZO
+		dataType: double
+		lineageTag: b74a29f9-8cfb-4e8b-b31d-b313b1e9350b
+		summarizeBy: sum
+		sourceColumn: PREZZO
+
+		annotation SummarizationSetBy = Automatic
+
+	column UNITA_MISURA
+		dataType: string
+		lineageTag: 7e77a979-b820-4646-9972-a15e5829f0a8
+		summarizeBy: none
+		sourceColumn: UNITA_MISURA
+
+		annotation SummarizationSetBy = Automatic
+
+	partition factComponenti = m
+		mode: import
+		source =
+				let
+				    // Una riga per componente di prezzo e fascia, solo offerte domestiche
+				    offerta = OfferteXML,
+				    Id = Table.ExpandTableColumn(offerta, "IdentificativiOfferta", {"COD_OFFERTA"}),
+				    Dett = Table.ExpandTableColumn(Id, "DettaglioOfferta", {"TIPO_CLIENTE"}),
+				    Domestico = Table.SelectRows(Dett, each [TIPO_CLIENTE] = "01"),
+				    Comp = Table.SelectColumns(Domestico, {"COD_OFFERTA", "ComponenteImpresa"}),
+				    EspComp = Table.ExpandTableColumn(Comp, "ComponenteImpresa",
+				        {"NOME", "TIPOLOGIA", "MACROAREA", "IntervalloPrezzi"}),
+				    // TIPOLOGIA 02 = componente opzionale: non va sommata al costo base
+				    SoloStandard = Table.SelectRows(EspComp, each [TIPOLOGIA] <> "02"),
+				    SenzaTipologia = Table.RemoveColumns(SoloStandard, {"TIPOLOGIA"}),
+				    EspPrezzi = Table.ExpandTableColumn(SenzaTipologia, "IntervalloPrezzi",
+				        {"FASCIA_COMPONENTE", "PREZZO", "UNITA_MISURA"}),
+				    Tipi = Table.TransformColumnTypes(EspPrezzi, {{"PREZZO", type number}}, "en-US")
+				in
+				    Tipi
+
+	annotation PBI_ResultType = Table
+
