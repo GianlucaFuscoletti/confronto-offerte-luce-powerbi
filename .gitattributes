@@ -1,0 +1,7 @@
+* text=auto
+*.pbix binary
+*.json text eol=lf
+*.tmdl text eol=lf
+*.pbir text eol=lf
+*.pbism text eol=lf
+*.pbip text eol=lf
