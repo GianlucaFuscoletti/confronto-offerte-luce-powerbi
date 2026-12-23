@@ -1,0 +1,17 @@
+# Cache e impostazioni locali di Power BI Desktop
+**/.pbi/
+
+# File temporanei
+*.tmp
+*.bak
+~$*
+Thumbs.db
+desktop.ini
+
+# Dati scaricati in locale
+*.xml
+*.csv
+
+# Solo il .pbix ripulito va nel repository
+*.pbix
+!pbix/ARERA_ENERGIA.pbix
